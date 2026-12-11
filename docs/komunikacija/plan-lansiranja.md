@@ -32,7 +32,7 @@ Preporuka: A, a naljepnice postavljati paralelno (C) pri svakom servisnom posjet
 8. Nakon tjedan-dva ispravite što je zapelo, pa pošaljite newsletter svima.
 
 **Poslije (prva 4 tjedna)**
-9. Pratite tjedno: broj prijava, udio potvrđenih (`verified_at` nije prazan), udio prijava bez prepoznatog uređaja (`uredaj_opis_rucno` nije prazan), koliko ih je zatvoreno. Upite mogu pripremiti.
+9. Pratite tjedno: broj prijava, udio poslanih servisu (`verified_at` nije prazan), udio prijava bez prepoznatog uređaja (`uredaj_opis_rucno` nije prazan), koliko ih je zatvoreno. Upite mogu pripremiti.
 10. Ako je mnogo neidentificiranih uređaja, ispravite podatke u `instalirani_uredaji` ili dodajte naljepnice na te uređaje prve.
 11. Nakon mjesec dana pošaljite kratki podsjetnik s linkom klijentima koji još nisu podnijeli nijednu prijavu.
 
@@ -43,6 +43,6 @@ Preporuka: A, a naljepnice postavljati paralelno (C) pri svakom servisnom posjet
 
 ## Rizici i što pratiti
 - **Poslovne domene u portalu:** prijave s poslovne adrese vidi cijela tvrtka (ista domena). To je očekivano za tvrtke, ali upozorite klijente (piše u uputi).
-- **Lažne ili slučajne prijave:** zaštita je potvrda e-mailom i ograničenje od 5 prijava po IP adresi na sat. Ako se pojave zloupotrebe, razmislite o CAPTCHA-i.
+- **Lažne ili slučajne prijave:** prijave za uređaje iz baze idu servisu odmah (potvrda e-mailom traži se samo za neprepoznate), uz ograničenje od 5 prijava po IP adresi na sat. Ako se pojave zloupotrebe, razmislite o CAPTCHA-i.
 - **Neprepoznati S/N:** prijava ide s ručnim opisom i oznakom u Telegramu, a servis povezuje uređaj ručno. Nema admin ekrana za to, pa pratite broj takvih prijava.
-- **Dostava e-maila:** verifikacijski e-mail je jedini korak kojim klijent potvrđuje prijavu. Ako završi u spamu, prijava „nestaje“. Zato uputa i newsletter to spominju.
+- **Dostava e-maila:** kod neprepoznatog uređaja klijent prijavu potvrđuje e-mailom. Ako poruka završi u spamu, prijava „nestaje“. Zato uputa i newsletter to spominju.

@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getAdminSupabase } from '@/lib/supabase'
-import { sendTelegram, sendEmailToLogokod } from '@/lib/notifications'
-import type { NotifPayload } from '@/lib/notifications'
+import { obavijestiServis, PRIJAVA_COLUMNS } from '@/lib/notifications'
+import type { PrijavaRed } from '@/lib/notifications'
 
 interface Props {
   searchParams: Promise<{ token?: string }>
@@ -50,24 +50,20 @@ export default async function VerifyPage({ searchParams }: Props) {
 
   const adminSupabase = getAdminSupabase()
 
-  const { data: prijava } = await adminSupabase
+  const { data } = await adminSupabase
     .from('klijentske_prijave')
-    .select('id, created_at, verified_at, ime_operatera, prezime_operatera, email, telefon, opis_problema, zeljeno_vrijeme, poduzece, tip_sistema, serijski_broj, sn_poslan, uredaj_opis_rucno, slika_storage_path')
+    .select(PRIJAVA_COLUMNS)
     .eq('verification_token', token)
     .maybeSingle()
+  const prijava = data as unknown as (PrijavaRed & { verified_at: string | null }) | null
 
   if (!prijava) {
     return <VerifyErrorUI message="Link nije valjan ili je već iskorišten." />
   }
 
+  // Drugi klik na isti link nije greška
   if (prijava.verified_at !== null) {
-    return (
-      <VerifyErrorUI
-        message="Ova prijava je već potvrđena. Servisni tim je obaviješten."
-        linkHref="/prijava"
-        linkLabel="Nova prijava"
-      />
-    )
+    redirect('/success?verified=repeat')
   }
 
   // Provjera 24h isteka
@@ -83,52 +79,23 @@ export default async function VerifyPage({ searchParams }: Props) {
     )
   }
 
-  // UPDATE: verificiraj prijavu
-  const { error: updateError } = await adminSupabase
+  // Token ostaje zapisan da ponovni klik prepoznamo; uvjet na verified_at sprječava dvostruko slanje
+  const { data: updated, error: updateError } = await adminSupabase
     .from('klijentske_prijave')
-    .update({
-      verified_at: new Date().toISOString(),
-      status: 'nova',
-      verification_token: null,
-    })
+    .update({ verified_at: new Date().toISOString(), status: 'nova' })
     .eq('id', prijava.id)
+    .is('verified_at', null)
+    .select('id')
 
   if (updateError) {
     console.error('Verify update error:', updateError)
     return <VerifyErrorUI message="Greška pri potvrdi. Pokušajte ponovo klikom na link iz e-maila." />
   }
-
-  // Generiraj signed URL za sliku (24h)
-  let slikaUrl: string | null = null
-  if (prijava.slika_storage_path) {
-    const { data: signedData } = await adminSupabase.storage
-      .from('prijave-slike')
-      .createSignedUrl(prijava.slika_storage_path, 86400)
-    slikaUrl = signedData?.signedUrl ?? null
+  if (!updated?.length) {
+    redirect('/success?verified=repeat')
   }
 
-  // Šalji notifikacije (Telegram + email logokod)
-  const notifPayload: NotifPayload = {
-    poduzece: prijava.poduzece,
-    tip_sistema: prijava.tip_sistema,
-    serijski_broj: prijava.serijski_broj,
-    sn_poslan: prijava.sn_poslan ?? null,
-    uredaj_opis_rucno: prijava.uredaj_opis_rucno ?? null,
-    ime_operatera: prijava.ime_operatera,
-    prezime_operatera: prijava.prezime_operatera ?? '',
-    email: prijava.email,
-    telefon: prijava.telefon,
-    opis_problema: prijava.opis_problema ?? '',
-    zeljeno_vrijeme: prijava.zeljeno_vrijeme ?? null,
-    created_at: prijava.created_at,
-    prijavaId: prijava.id,
-    slikaUrl,
-  }
+  const obavijesten = await obavijestiServis(adminSupabase, prijava)
 
-  await Promise.allSettled([
-    sendTelegram(notifPayload),
-    sendEmailToLogokod(notifPayload),
-  ])
-
-  redirect('/success?verified=true')
+  redirect(obavijesten ? '/success?verified=true' : '/success?obavijest=ne')
 }
