@@ -631,7 +631,7 @@ export default function PrijavaForm({ uredaj, snPoslan }: Props) {
 
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-4 max-w-xs w-full text-left">
               <p className="text-sm text-zinc-300 leading-relaxed">
-                Kliknite na link <strong className="text-white">„Potvrdi prijavu"</strong> u e-mailu kako biste finalizirali prijavu i obavijestili servisni tim.
+                Kliknite na link <strong className="text-white">„Potvrdi prijavu"</strong> u e-mailu, a zatim isti gumb na stranici koja se otvori. Tek tada prijava ide servisu.
               </p>
             </div>
 
