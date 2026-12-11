@@ -2,6 +2,7 @@ import { Resend } from 'resend'
 import sharp from 'sharp'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 // ─── Shared payload types ─────────────────────────────────────────────────────
 
@@ -42,14 +43,43 @@ function uredajNeidentificiran(p: { sn_poslan: string | null; uredaj_opis_rucno:
   return `Uređaj nije identificiran — S/N: ${p.sn_poslan ?? '—'}, opis: ${p.uredaj_opis_rucno ?? '—'}`
 }
 
+// ─── Obavijest servisu ───────────────────────────────────────────────────────
+
+export const PRIJAVA_COLUMNS = 'id, created_at, verified_at, ime_operatera, prezime_operatera, email, telefon, opis_problema, zeljeno_vrijeme, poduzece, tip_sistema, serijski_broj, sn_poslan, uredaj_opis_rucno, slika_storage_path'
+
+export type PrijavaRed = Omit<NotifPayload, 'prijavaId' | 'slikaUrl'> & {
+  id: string
+  slika_storage_path: string | null
+}
+
+// Vraća false samo kad ni Telegram ni e-mail servisu nisu prošli
+export async function obavijestiServis(supabase: SupabaseClient, prijava: PrijavaRed): Promise<boolean> {
+  let slikaUrl: string | null = null
+  if (prijava.slika_storage_path) {
+    const { data } = await supabase.storage.from('prijave-slike').createSignedUrl(prijava.slika_storage_path, 86400)
+    slikaUrl = data?.signedUrl ?? null
+  }
+
+  const payload: NotifPayload = {
+    ...prijava,
+    prezime_operatera: prijava.prezime_operatera ?? '',
+    opis_problema: prijava.opis_problema ?? '',
+    prijavaId: prijava.id,
+    slikaUrl,
+  }
+
+  const results = await Promise.allSettled([sendTelegram(payload), sendEmailToLogokod(payload)])
+  for (const r of results) if (r.status === 'rejected') console.error('[obavijestiServis]', r.reason)
+  return results.some(r => r.status === 'fulfilled')
+}
+
 // ─── Telegram ────────────────────────────────────────────────────────────────
 
 export async function sendTelegram(payload: NotifPayload) {
   const token = process.env.TELEGRAM_BOT_TOKEN
   const chatId = process.env.TELEGRAM_CHAT_ID
   if (!token || !chatId) {
-    console.error('[Telegram] missing env vars', { hasToken: !!token, hasChatId: !!chatId })
-    return
+    throw new Error(`[Telegram] missing env vars (token: ${!!token}, chat: ${!!chatId})`)
   }
 
   const {
@@ -78,35 +108,21 @@ export async function sendTelegram(payload: NotifPayload) {
     `🆔 ID: ${prijavaId}`,
   ].filter(Boolean).join('\n')
 
-  const base = `https://api.telegram.org/bot${token}`
-
-  if (slikaUrl) {
-    const photoRes = await fetch(`${base}/sendPhoto`, {
+  const send = async (method: 'sendPhoto' | 'sendMessage', body: Record<string, string>) => {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, photo: slikaUrl, caption: tekst }),
+      body: JSON.stringify({ chat_id: chatId, ...body }),
+      signal: AbortSignal.timeout(10_000), // korisnik čeka na odgovor
     })
-    const photoJson = await photoRes.json()
-    console.log('[Telegram] sendPhoto response:', JSON.stringify(photoJson))
-    if (!photoJson.ok) {
-      const tekstSLinkom = `${tekst}\n📷 Slika: ${slikaUrl}`
-      const msgRes = await fetch(`${base}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: chatId, text: tekstSLinkom }),
-      })
-      const msgJson = await msgRes.json()
-      console.log('[Telegram] sendMessage fallback response:', JSON.stringify(msgJson))
-    }
-  } else {
-    const msgRes = await fetch(`${base}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text: tekst }),
-    })
-    const msgJson = await msgRes.json()
-    console.log('[Telegram] sendMessage response:', JSON.stringify(msgJson))
+    const json = await res.json()
+    console.log(`[Telegram] ${method} response:`, JSON.stringify(json))
+    return json.ok === true
   }
+
+  if (slikaUrl && await send('sendPhoto', { photo: slikaUrl, caption: tekst })) return
+  const text = slikaUrl ? `${tekst}\n📷 Slika: ${slikaUrl}` : tekst
+  if (!await send('sendMessage', { text })) throw new Error('[Telegram] message rejected')
 }
 
 // ─── Email obavijest za logokod@logokod.hr ────────────────────────────────────
@@ -135,18 +151,18 @@ export async function sendEmailToLogokod(payload: NotifPayload) {
       <div style="background: #f9f7f5; padding: 24px; border: 1px solid #e5e0d8; border-top: none; border-radius: 0 0 8px 8px;">
         <table style="width: 100%; border-collapse: collapse;">
           <tr><td style="padding: 8px 0; color: #666; width: 140px; font-size: 13px;">Datum prijave</td><td style="padding: 8px 0; font-weight: 600;">${kreiranoStr}</td></tr>
-          <tr><td style="padding: 8px 0; color: #666; font-size: 13px;">Poduzeće</td><td style="padding: 8px 0; font-weight: 600;">${poduzece ?? '—'}</td></tr>
+          <tr><td style="padding: 8px 0; color: #666; font-size: 13px;">Poduzeće</td><td style="padding: 8px 0; font-weight: 600;">${esc(poduzece ?? '—')}</td></tr>
           ${serijski_broj
             ? `<tr><td style="padding: 8px 0; color: #666; font-size: 13px;">Uređaj</td><td style="padding: 8px 0; font-weight: 600;">${esc(tip_sistema ?? '—')}</td></tr>
           <tr><td style="padding: 8px 0; color: #666; font-size: 13px;">Serijski broj</td><td style="padding: 8px 0;">${esc(serijski_broj)}</td></tr>`
             : `<tr><td style="padding: 8px 0; color: #666; font-size: 13px;">Uređaj</td><td style="padding: 8px 0; font-weight: 600; color: #b45309;">⚠️ ${esc(uredajNeidentificiran(payload))}</td></tr>`}
-          <tr><td style="padding: 8px 0; color: #666; font-size: 13px;">Operater</td><td style="padding: 8px 0;">${[ime_operatera, prezime_operatera].filter(Boolean).join(' ')}</td></tr>
-          <tr><td style="padding: 8px 0; color: #666; font-size: 13px;">Telefon</td><td style="padding: 8px 0;">${telefon}</td></tr>
-          <tr><td style="padding: 8px 0; color: #666; font-size: 13px;">E-mail</td><td style="padding: 8px 0;">${email}</td></tr>
-          <tr><td style="padding: 8px 0; color: #666; font-size: 13px; vertical-align: top;">Opis problema</td><td style="padding: 8px 0;">${opis_problema || '<em style="color:#999">Bez opisa</em>'}</td></tr>
+          <tr><td style="padding: 8px 0; color: #666; font-size: 13px;">Operater</td><td style="padding: 8px 0;">${esc([ime_operatera, prezime_operatera].filter(Boolean).join(' '))}</td></tr>
+          <tr><td style="padding: 8px 0; color: #666; font-size: 13px;">Telefon</td><td style="padding: 8px 0;">${esc(telefon)}</td></tr>
+          <tr><td style="padding: 8px 0; color: #666; font-size: 13px;">E-mail</td><td style="padding: 8px 0;">${esc(email)}</td></tr>
+          <tr><td style="padding: 8px 0; color: #666; font-size: 13px; vertical-align: top;">Opis problema</td><td style="padding: 8px 0;">${opis_problema ? esc(opis_problema).replace(/\n/g, '<br>') : '<em style="color:#999">Bez opisa</em>'}</td></tr>
           <tr><td style="padding: 8px 0; color: #666; font-size: 13px;">Željeni termin</td><td style="padding: 8px 0;">${terminStr}</td></tr>
         </table>
-        ${slikaUrl ? `<div style="margin-top: 16px;"><a href="${slikaUrl}" style="color: #7a4f28;">📷 Pogledaj fotografiju kvara</a></div>` : ''}
+        ${slikaUrl ? `<div style="margin-top: 16px;"><a href="${esc(slikaUrl)}" style="color: #7a4f28;">📷 Pogledaj fotografiju kvara</a></div>` : ''}
         <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #e5e0d8; font-size: 12px; color: #999;">
           ID prijave: ${prijavaId}
         </div>
@@ -161,6 +177,7 @@ export async function sendEmailToLogokod(payload: NotifPayload) {
     html,
   })
   console.log('[Resend] sendEmailToLogokod result:', JSON.stringify(result))
+  if (result.error) throw new Error(`[Resend] ${result.error.message}`)
 }
 
 // ─── Verifikacijski email korisniku ──────────────────────────────────────────

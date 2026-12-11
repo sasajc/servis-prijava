@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { compressImage } from '@/lib/imageUtils'
 import type { UredajInfo } from '@/lib/types'
 import LogokodLogo from '@/components/LogokodLogo'
@@ -42,6 +42,20 @@ export default function PrijavaForm({ uredaj, snPoslan }: Props) {
   const [zeljenoVrijeme, setZeljenoVrijeme] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Svaki korak je zapis u povijesti, pa gumb "natrag" na mobitelu vraća korak umjesto da zatvori obrazac
+  function idiNaKorak(k: Korak) {
+    window.history.pushState({ korak: k }, '')
+    setKorak(k)
+  }
+
+  useEffect(() => {
+    function onPopState(e: PopStateEvent) {
+      setKorak(prev => prev === 'cekanje_emaila' ? prev : (e.state?.korak ?? (uredaj ? 1 : 0)))
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [uredaj])
 
   async function provjeriSn() {
     const sn = snUnos.trim()
@@ -237,7 +251,7 @@ export default function PrijavaForm({ uredaj, snPoslan }: Props) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => { setUredajLokalni(pronadjen); setKorak(1) }}
+                  onClick={() => { setUredajLokalni(pronadjen); idiNaKorak(1) }}
                   className="w-full min-h-[56px] bg-amber-700 text-on-accent font-bold text-lg rounded-xl hover:bg-amber-600 transition-colors"
                 >
                   Da, to je moj uređaj
@@ -269,7 +283,7 @@ export default function PrijavaForm({ uredaj, snPoslan }: Props) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => { setUredajLokalni(null); setKorak(1) }}
+                  onClick={() => { setUredajLokalni(null); idiNaKorak(1) }}
                   disabled={!uredajOpis.trim()}
                   className="w-full min-h-[56px] bg-amber-700 text-on-accent font-bold text-lg rounded-xl disabled:opacity-40 disabled:cursor-not-allowed hover:bg-amber-600 transition-colors"
                 >
@@ -347,7 +361,7 @@ export default function PrijavaForm({ uredaj, snPoslan }: Props) {
               {imaKorakUredaj && (
                 <button
                   type="button"
-                  onClick={() => setKorak(0)}
+                  onClick={() => window.history.back()}
                   className="min-h-[56px] px-6 bg-zinc-800 text-zinc-300 font-semibold rounded-xl hover:bg-zinc-700 transition-colors"
                 >
                   ← Uređaj
@@ -355,7 +369,7 @@ export default function PrijavaForm({ uredaj, snPoslan }: Props) {
               )}
               <button
                 type="button"
-                onClick={() => setKorak(2)}
+                onClick={() => idiNaKorak(2)}
                 disabled={!fotoFile}
                 className="flex-1 min-h-[56px] bg-amber-700 text-on-accent font-bold text-lg rounded-xl disabled:opacity-40 disabled:cursor-not-allowed hover:bg-amber-600 transition-colors"
               >
@@ -387,14 +401,14 @@ export default function PrijavaForm({ uredaj, snPoslan }: Props) {
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() => setKorak(1)}
+                onClick={() => window.history.back()}
                 className="min-h-[56px] px-6 bg-zinc-800 text-zinc-300 font-semibold rounded-xl hover:bg-zinc-700 transition-colors"
               >
                 ← Nazad
               </button>
               <button
                 type="button"
-                onClick={() => setKorak(3)}
+                onClick={() => idiNaKorak(3)}
                 className="flex-1 min-h-[56px] bg-amber-700 text-on-accent font-bold text-lg rounded-xl hover:bg-amber-600 transition-colors"
               >
                 Dalje →
@@ -498,14 +512,14 @@ export default function PrijavaForm({ uredaj, snPoslan }: Props) {
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() => setKorak(2)}
+                onClick={() => window.history.back()}
                 className="min-h-[56px] px-6 bg-zinc-800 text-zinc-300 font-semibold rounded-xl hover:bg-zinc-700 transition-colors"
               >
                 ← Nazad
               </button>
               <button
                 type="button"
-                onClick={() => setKorak(4)}
+                onClick={() => idiNaKorak(4)}
                 disabled={!korak3Valid}
                 className="flex-1 min-h-[56px] bg-amber-700 text-on-accent font-bold text-lg rounded-xl disabled:opacity-40 disabled:cursor-not-allowed hover:bg-amber-600 transition-colors"
               >
@@ -569,7 +583,7 @@ export default function PrijavaForm({ uredaj, snPoslan }: Props) {
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() => setKorak(3)}
+                onClick={() => window.history.back()}
                 disabled={submitting}
                 className="min-h-[56px] px-6 bg-zinc-800 text-zinc-300 font-semibold rounded-xl hover:bg-zinc-700 transition-colors disabled:opacity-40"
               >
@@ -617,7 +631,7 @@ export default function PrijavaForm({ uredaj, snPoslan }: Props) {
 
             <div className="bg-zinc-900 border border-zinc-800 rounded-2xl px-5 py-4 max-w-xs w-full text-left">
               <p className="text-sm text-zinc-300 leading-relaxed">
-                Kliknite na link <strong className="text-white">„Potvrdi prijavu"</strong> u e-mailu kako biste finalizirali prijavu i obavijestili servisni tim.
+                Kliknite na link <strong className="text-white">„Potvrdi prijavu"</strong> u e-mailu, a zatim isti gumb na stranici koja se otvori. Tek tada prijava ide servisu.
               </p>
             </div>
 
