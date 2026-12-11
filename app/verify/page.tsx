@@ -78,6 +78,13 @@ export default async function VerifyPage({ searchParams }: Props) {
         </button>
       </form>
 
+      <a
+        href={prijava.serijski_broj ? `/prijava?sn=${encodeURIComponent(prijava.serijski_broj)}` : '/prijava'}
+        className="mt-3 min-h-[48px] inline-flex items-center text-sm text-amber-400 underline"
+      >
+        Nešto nije točno? Podnesite novu prijavu
+      </a>
+
       <p className="text-xs text-zinc-500 max-w-xs mt-4">Ako niste podnijeli ovu prijavu, samo zatvorite stranicu.</p>
     </div>
   )
