@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
 import { compressImage } from '@/lib/imageUtils'
 import type { UredajInfo } from '@/lib/types'
 import LogokodLogo from '@/components/LogokodLogo'
@@ -21,7 +20,6 @@ function isValidEmail(v: string) {
 
 export default function PrijavaForm({ uredaj, snPoslan }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const router = useRouter()
 
   const [korak, setKorak] = useState<Korak>(uredaj ? 1 : 0)
   // Korak 0 (identifikacija uređaja) se prikazuje samo kad QR/S/N nije prepoznat
@@ -132,10 +130,6 @@ export default function PrijavaForm({ uredaj, snPoslan }: Props) {
         return
       }
 
-      if (json.poslano) {
-        router.replace(json.obavijesten ? '/success' : '/success?obavijest=ne')
-        return
-      }
       setKorak('cekanje_emaila')
     } catch {
       setError('Greška mreže. Provjerite internetsku vezu i pokušajte ponovo.')
@@ -498,7 +492,7 @@ export default function PrijavaForm({ uredaj, snPoslan }: Props) {
                 {emailError && (
                   <p className="text-red-400 text-xs mt-1.5">{emailError}</p>
                 )}
-                <p className="text-xs text-zinc-500 mt-1.5">{uredajLokalni?.serijski_broj ? 'Na ovu adresu poslat ćemo kopiju prijave.' : 'Na ovu adresu dobit ćete link za potvrdu prijave.'}</p>
+                <p className="text-xs text-zinc-500 mt-1.5">Na ovu adresu dobit ćete link za potvrdu prijave.</p>
               </div>
 
               {/* Željeni termin */}

@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { after } from 'next/server'
 import { getAdminSupabase } from '@/lib/supabase'
-import { sendVerificationEmail, obavijestiServis, PRIJAVA_COLUMNS } from '@/lib/notifications'
-import type { PrijavaRed } from '@/lib/notifications'
+import { sendVerificationEmail } from '@/lib/notifications'
 
 export const dynamic = 'force-dynamic'
 
@@ -115,9 +114,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Greška pri pohrani fotografije.' }, { status: 500 })
   }
 
-  // 6. Uređaj iz baze ide servisu odmah; ostali moraju potvrditi e-mailom
-  const odmah = Boolean(uredajInfo.serijski_broj)
-  const verificationToken = odmah ? null : crypto.randomUUID()
+  // 6. Generiranje verifikacijskog tokena
+  const verificationToken = crypto.randomUUID()
 
   // 7. INSERT u klijentske_prijave
   const { data: insertData, error: insertError } = await adminSupabase
@@ -135,12 +133,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       opis_problema: opisProblema,
       zeljeno_vrijeme: zeljenoVrijeme || null,
       slika_storage_path: storagePath,
-      status: odmah ? 'nova' : 'na_cekanju',
-      verified_at: odmah ? new Date().toISOString() : null,
+      status: 'na_cekanju',
       verification_token: verificationToken,
       ip_address: ip,
     })
-    .select(PRIJAVA_COLUMNS)
+    .select('id, created_at')
     .single()
 
   if (insertError || !insertData) {
@@ -148,11 +145,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Greška pri pohrani prijave.' }, { status: 500 })
   }
 
-  const obavijesten = odmah
-    ? await obavijestiServis(adminSupabase, insertData as unknown as PrijavaRed)
-    : false
-
-  // 8. Šalji email korisniku (potvrda ili kopija) (async, ne blokira response)
+  // 8. Šalji verifikacijski email (async, ne blokira response)
   after(async () => {
     try {
       await sendVerificationEmail({
@@ -174,5 +167,5 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
   })
 
-  return NextResponse.json({ success: true, poslano: odmah, obavijesten })
+  return NextResponse.json({ success: true })
 }

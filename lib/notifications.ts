@@ -35,7 +35,7 @@ export interface VerificationEmailPayload {
   opis_problema: string
   zeljeno_vrijeme: string | null
   slika: Buffer | null
-  verificationToken: string | null // null: already sent to service, e-mail is only a receipt
+  verificationToken: string
 }
 
 // Kad uređaj nije u bazi (nema S/N-a iz baze), servis mora vidjeti što je klijent upisao
@@ -201,10 +201,10 @@ export async function sendVerificationEmail(payload: VerificationEmailPayload) {
   } = payload
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://servis-prijava.logokod.hr'
-  const verifyUrl = verificationToken ? `${baseUrl}/verify?token=${encodeURIComponent(verificationToken)}` : null
+  const verifyUrl = `${baseUrl}/verify?token=${encodeURIComponent(verificationToken)}`
 
   const resend = new Resend(process.env.RESEND_API_KEY)
-  const subject = `${verifyUrl ? 'Potvrdite prijavu servisa' : 'Prijava servisa zaprimljena'} — ${tip_sistema ?? 'LOGOKOD'}`
+  const subject = `Potvrdite prijavu servisa — ${tip_sistema ?? 'LOGOKOD'}`
 
   const label = 'font-family:Arial,sans-serif;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#71717a;padding:18px 0 4px;'
   const value = 'font-family:Arial,sans-serif;font-size:16px;color:#e4e4e7;line-height:1.45;'
@@ -234,8 +234,8 @@ export async function sendVerificationEmail(payload: VerificationEmailPayload) {
         <tr><td align="center" bgcolor="#09090b" style="background:#09090b;padding:22px 0;">${logoHtml}</td></tr>
         ${fotka ? `<tr><td style="font-size:0;line-height:0;"><img src="cid:prijava-slika" alt="Fotografija kvara" width="600" style="display:block;width:100%;height:auto;border:0;border-radius:16px 16px 0 0;"></td></tr>` : ''}
         <tr><td style="padding:28px 28px 8px;">
-          <div style="font-family:Arial,sans-serif;font-size:26px;font-weight:bold;color:#ffffff;line-height:1.25;">${verifyUrl ? 'Potvrdite prijavu servisa' : 'Prijava servisa zaprimljena'}</div>
-          <div style="font-family:Arial,sans-serif;font-size:16px;color:#a1a1aa;line-height:1.5;margin-top:10px;">Pozdrav <strong style="color:#e4e4e7;">${operater}</strong>, primili smo Vašu prijavu kvara.${verifyUrl ? ' Provjerite podatke i potvrdite prijavu.' : ' Ne trebate ništa potvrđivati.'}</div>
+          <div style="font-family:Arial,sans-serif;font-size:26px;font-weight:bold;color:#ffffff;line-height:1.25;">Potvrdite prijavu servisa</div>
+          <div style="font-family:Arial,sans-serif;font-size:16px;color:#a1a1aa;line-height:1.5;margin-top:10px;">Pozdrav <strong style="color:#e4e4e7;">${operater}</strong>, primili smo Vašu prijavu kvara. Provjerite podatke i potvrdite prijavu.</div>
         </td></tr>
         <tr><td style="padding:0 28px 8px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -247,7 +247,7 @@ export async function sendVerificationEmail(payload: VerificationEmailPayload) {
             ${zeljeno_vrijeme ? row('Željeni termin', esc(formatTermin(zeljeno_vrijeme))) : ''}
           </table>
         </td></tr>
-        ${verifyUrl ? `<tr><td align="center" style="padding:28px 28px 0;font-family:Arial,sans-serif;font-size:17px;font-weight:bold;color:#fbbf24;line-height:1.4;">Prijava još nije poslana servisu. Kliknite na gumb ispod kako biste je potvrdili.</td></tr>
+        <tr><td align="center" style="padding:28px 28px 0;font-family:Arial,sans-serif;font-size:17px;font-weight:bold;color:#fbbf24;line-height:1.4;">Prijava još nije poslana servisu. Kliknite na gumb ispod kako biste je potvrdili.</td></tr>
         <tr><td align="center" style="padding:16px 28px 28px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#d97706" style="background:#d97706;border-radius:14px;padding:28px 24px;"><a href="${verifyUrl}" style="color:#ffffff;font-family:Arial,sans-serif;font-weight:bold;font-size:26px;letter-spacing:1px;text-decoration:none;display:block;">POTVRDI PRIJAVU &nbsp;&#10140;</a></td></tr></table>
         </td></tr>
@@ -255,7 +255,7 @@ export async function sendVerificationEmail(payload: VerificationEmailPayload) {
           Ako gumb ne radi, kopirajte ovaj link u preglednik:<br>
           <a href="${verifyUrl}" style="color:#f59e0b;word-break:break-all;">${verifyUrl}</a><br><br>
           Link vrijedi 24 sata od podnošenja prijave. Ako niste podnijeli ovu prijavu, ignorirajte ovaj e-mail.
-        </td></tr>` : `<tr><td style="padding:20px 28px 28px;font-family:Arial,sans-serif;font-size:12px;color:#71717a;line-height:1.6;">Ako niste podnijeli ovu prijavu, javite nam na servisi@logokod.hr.</td></tr>`}
+        </td></tr>
       </table>
     </td></tr>
     <tr><td align="center" style="padding:20px 0 0;font-family:Arial,sans-serif;font-size:11px;letter-spacing:2px;color:#a1a1aa;">LOGOKOD D.O.O. &nbsp;·&nbsp; Inženjering, zastupstva i trgovina</td></tr>
